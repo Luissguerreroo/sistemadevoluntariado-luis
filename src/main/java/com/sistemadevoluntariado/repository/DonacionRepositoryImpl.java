@@ -273,7 +273,7 @@ public class DonacionRepositoryImpl implements DonacionRepositoryCustom {
                     .setParameter(2, estado)
                     .getResultList();
             if (results.isEmpty()) {
-                logger.warning("SP sp_cambiar_estado_donacion no retornÃ³ resultado para id=" + id);
+                logger.warning("SP sp_cambiar_estado_donacion no retornó resultado para id=" + id);
                 return false;
             }
             Object row = results.get(0);

@@ -17,6 +17,7 @@ function cambiarTab(tab) {
     if (tab === 'recursos') cargarRecursos();
     if (tab === 'participantes') cargarParticipantes();
     if (tab === 'beneficiarios') cargarBeneficiarios();
+    if (tab === 'donaciones') cargarDonaciones();
     if (tab === 'localidades') cargarLocalidades();
 }
 
@@ -771,6 +772,77 @@ function eliminarBeneficiario(id) {
         .then(r => r.json()).then(res => {
             if (res.success) { cargarBeneficiarios(); mostrarToast('Beneficiario desvinculado', 'success'); }
             else mostrarToast(res.message, 'error');
+        });
+}
+
+// ══════════════════════════════════════
+//  DONACIONES DE LA ACTIVIDAD
+// ══════════════════════════════════════
+function cargarDonaciones() {
+    fetch(`${BASE}?action=donaciones&id=${ID_ACT}`)
+        .then(r => r.json())
+        .then(lista => {
+            const tbody = document.getElementById('tbody-donaciones');
+            const resumenDiv = document.getElementById('donaciones-resumen');
+
+            if (!lista.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-msg">No hay donaciones registradas para esta actividad</td></tr>';
+                resumenDiv.innerHTML = '';
+                return;
+            }
+
+            // Calcular totales por estado
+            let totalConfirmado = 0, totalPendiente = 0, totalAnulado = 0;
+            lista.forEach(d => {
+                const monto = parseFloat(d.cantidad) || 0;
+                if (d.estado === 'CONFIRMADO') totalConfirmado += monto;
+                else if (d.estado === 'PENDIENTE') totalPendiente += monto;
+                else if (d.estado === 'ANULADO' || d.estado === 'RECHAZADO') totalAnulado += monto;
+            });
+
+            // Resumen en tarjetas
+            resumenDiv.innerHTML = `
+                <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:0.75rem 1.25rem;min-width:180px;">
+                    <div style="font-size:0.75rem;color:#16a34a;font-weight:600;text-transform:uppercase;">Confirmado</div>
+                    <div style="font-size:1.4rem;font-weight:700;color:#15803d;">S/ ${totalConfirmado.toFixed(2)}</div>
+                </div>
+                <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:0.75rem 1.25rem;min-width:180px;">
+                    <div style="font-size:0.75rem;color:#b45309;font-weight:600;text-transform:uppercase;">Pendiente</div>
+                    <div style="font-size:1.4rem;font-weight:700;color:#92400e;">S/ ${totalPendiente.toFixed(2)}</div>
+                </div>
+                <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:0.75rem 1.25rem;min-width:180px;">
+                    <div style="font-size:0.75rem;color:#b91c1c;font-weight:600;text-transform:uppercase;">Anulado/Rechazado</div>
+                    <div style="font-size:1.4rem;font-weight:700;color:#991b1b;">S/ ${totalAnulado.toFixed(2)}</div>
+                </div>
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.75rem 1.25rem;min-width:180px;">
+                    <div style="font-size:0.75rem;color:#1d4ed8;font-weight:600;text-transform:uppercase;">Total registrado</div>
+                    <div style="font-size:1.4rem;font-weight:700;color:#1e40af;">${lista.length} donación${lista.length !== 1 ? 'es' : ''}</div>
+                </div>`;
+
+            // Badge de estado
+            const badgeClass = { 'CONFIRMADO': 'badge-estado-confirmado', 'PENDIENTE': 'badge-estado-pendiente', 'ANULADO': 'badge-estado-anulado', 'RECHAZADO': 'badge-estado-anulado' };
+
+            tbody.innerHTML = lista.map(d => {
+                const monto = parseFloat(d.cantidad) || 0;
+                const esDinero = parseInt(d.tipoId) === 1;
+                const bClass = badgeClass[d.estado] || 'badge-estado-pendiente';
+                const fecha = d.fecha ? String(d.fecha).slice(0, 10) : '—';
+                const donante = d.donante || 'ANÓNIMO';
+                const identif = d.donanteRuc ? `<br><small style="color:#6b7280;">RUC: ${d.donanteRuc}</small>`
+                              : d.donanteDni ? `<br><small style="color:#6b7280;">DNI: ${d.donanteDni}</small>` : '';
+                return `<tr>
+                    <td><span class="badge" style="background:${esDinero ? '#dbeafe' : '#fce7f3'};color:${esDinero ? '#1d4ed8' : '#9d174d'};border-radius:6px;padding:2px 8px;font-size:0.75rem;font-weight:600;">${d.tipoNombre || '—'}</span></td>
+                    <td>${d.subtipo || '—'}</td>
+                    <td><strong>${esDinero ? 'S/ ' + monto.toFixed(2) : monto.toFixed(0) + ' unid.'}</strong></td>
+                    <td>${donante}${identif}</td>
+                    <td style="max-width:200px;white-space:normal;">${d.descripcion || '—'}</td>
+                    <td><span class="badge ${bClass}">${d.estado}</span></td>
+                    <td>${fecha}</td>
+                </tr>`;
+            }).join('');
+        })
+        .catch(() => {
+            document.getElementById('tbody-donaciones').innerHTML = '<tr><td colspan="7" class="empty-msg">Error al cargar donaciones</td></tr>';
         });
 }
 

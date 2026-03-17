@@ -35,7 +35,7 @@ public class DonacionController {
     @Autowired
     private InventarioService inventarioService;
 
-    /* â”€â”€â”€â”€â”€ Vista principal â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------- */
     @GetMapping
     public String vista(Model model, HttpSession session) {
         Usuario user = (Usuario) session.getAttribute("usuarioLogeado");
@@ -54,14 +54,14 @@ public class DonacionController {
         return "views/donaciones/donaciones";
     }
 
-    /* â”€â”€â”€â”€â”€ REST GET: actividades activas â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------- */
     @GetMapping(params = "accion=actividades")
     @ResponseBody
     public List<Actividad> listarActividades() {
         return actividadService.obtenerActividadesActivas();
     }
 
-    /* â”€â”€â”€â”€â”€ REST GET: obtener donaciÃ³n por ID â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------- */
     @GetMapping(params = "accion=obtener")
     @ResponseBody
     public Object obtener(@RequestParam int id) {
@@ -71,14 +71,14 @@ public class DonacionController {
         return d;
     }
 
-    /* â”€â”€â”€â”€â”€ REST GET: buscar donantes registrados â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------------------ */
     @GetMapping(params = "accion=buscarDonante")
     @ResponseBody
     public List<Map<String, Object>> buscarDonante(@RequestParam String q) {
         return donacionService.buscarDonantes(q);
     }
 
-    /* â”€â”€â”€â”€â”€ POST: crear donaciÃ³n (sin parÃ¡metro accion) â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------------------ */
     @PostMapping
     public String crear(HttpSession session,
             @RequestParam double cantidad,
@@ -144,7 +144,7 @@ public class DonacionController {
                     }
                     if (isBlank(d.getNombreDonante())) {
                         session.setAttribute("donacionError",
-                                "Debe ingresar la razÃ³n social del donante (empresa/grupo).");
+                                "Debe ingresar la razón social del donante (empresa/grupo).");
                         return "redirect:/donaciones";
                     }
                 }
@@ -166,25 +166,25 @@ public class DonacionController {
 
             boolean guardado = donacionService.guardar(d);
             if (!guardado) {
-                session.setAttribute("donacionError", "Error al registrar la donaciÃ³n. Intente nuevamente.");
+                session.setAttribute("donacionError", "Error al registrar la donacion. Intente nuevamente.");
             }
         } catch (Exception e) {
-            // El SP hace COMMIT interno, asÃ­ que la donaciÃ³n puede estar guardada
-            // aunque la transacciÃ³n de Hibernate falle (ej: integraciÃ³n con TesorerÃ­a)
+            // El SP hace COMMIT interno, así que la donación puede estar guardada
+            // aunque la transacción de Hibernate falle (ej: integración con Tesorería)
             if (d.getIdDonacion() > 0) {
                 java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING,
-                        "DonaciÃ³n #" + d.getIdDonacion() + " guardada OK, pero hubo error en integraciÃ³n post-registro",
+                        "Donación #" + d.getIdDonacion() + " guardada OK, pero hubo error en integración post-registro",
                         e);
             } else {
                 java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.SEVERE,
-                        "Error inesperado al registrar donaciÃ³n", e);
-                session.setAttribute("donacionError", "Error inesperado al registrar la donaciÃ³n. Intente nuevamente.");
+                        "Error inesperado al registrar donación", e);
+                session.setAttribute("donacionError", "Error inesperado al registrar la donación. Intente nuevamente.");
             }
         }
         return "redirect:/donaciones";
     }
 
-    /* â”€â”€â”€â”€â”€ POST: anular donaciÃ³n â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------- */
     @PostMapping(params = "accion=anular")
     @ResponseBody
     public Map<String, Object> anular(@RequestParam int idDonacion,
@@ -197,7 +197,7 @@ public class DonacionController {
         return Map.of("ok", ok, "message", ok ? "Donacion anulada" : "No se pudo anular la donacion");
     }
 
-    /* â”€â”€â”€â”€â”€ POST: editar donaciÃ³n â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------- */
     @PostMapping(params = "accion=editar")
     public String editar(HttpSession session,
             @RequestParam int idDonacion,
@@ -218,7 +218,13 @@ public class DonacionController {
             return "redirect:/login";
 
         Donacion actual = donacionService.obtenerPorId(idDonacion);
-        if (actual == null || "ANULADO".equalsIgnoreCase(actual.getEstado())) {
+        // Solo se puede editar si está en estado PENDIENTE (null, vacío o literal 'PENDIENTE')
+        String estadoActual = actual == null ? null : actual.getEstado();
+        boolean esPendiente = estadoActual == null
+                || estadoActual.trim().isEmpty()
+                || "PENDIENTE".equalsIgnoreCase(estadoActual.trim());
+        if (!esPendiente) {
+            session.setAttribute("donacionError", "Solo se pueden editar donaciones en estado PENDIENTE.");
             return "redirect:/donaciones";
         }
 
@@ -279,7 +285,7 @@ public class DonacionController {
         return "redirect:/donaciones";
     }
 
-    /* â”€â”€â”€â”€â”€ POST: cambiar estado â”€â”€â”€â”€â”€ */
+    /* ------------------------------------------------- */
     @PostMapping(params = "accion=cambiar_estado")
     @ResponseBody
     public Map<String, Object> cambiarEstado(@RequestParam int idDonacion,
@@ -289,28 +295,28 @@ public class DonacionController {
         if (user == null)
             return Map.of("ok", false, "message", "No autorizado");
         try {
-            // 1. Obtener datos ANTES del cambio (transacciÃ³n propia)
+            // 1. Obtener datos ANTES del cambio (transaccion propia)
             Donacion antes = donacionService.obtenerPorId(idDonacion);
 
-            // 2. Cambiar estado en la BD (transacciÃ³n propia, se commitea independientemente)
+            // 2. Cambiar estado en la BD (transaccion propia, se commitea independientemente)
             boolean ok = donacionService.cambiarEstado(idDonacion, estado);
 
-            // 3. IntegraciÃ³n TesorerÃ­a/Inventario (transacciÃ³n separada)
-            //    Si falla, el cambio de estado ya estÃ¡ comiteado.
+            // 3. Integración Tesorería/Inventario (transacción separada)
+            //    Si falla, el cambio de estado ya está comiteado.
             if (ok) {
                 try {
                     donacionService.ejecutarIntegracionPostCambio(antes, idDonacion, estado, user.getIdUsuario());
                 } catch (Exception intEx) {
                     java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING,
-                            "IntegraciÃ³n fallÃ³ pero el estado de la donaciÃ³n #" + idDonacion + " ya fue actualizado",
+                            "Integración falló pero el estado de la donación #" + idDonacion + " ya fue actualizado",
                             intEx);
                 }
             }
             return Map.of("ok", ok, "message", ok ? "Estado actualizado" : "No se pudo actualizar el estado");
         } catch (Exception e) {
             java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING,
-                    "ExcepciÃ³n al cambiar estado de donaciÃ³n #" + idDonacion, e);
-            // Verificar si el SP actualizÃ³ el estado a pesar de la excepciÃ³n
+                    "Excepción al cambiar estado de donación #" + idDonacion, e);
+            // Verificar si el SP actualizó el estado a pesar de la excepción
             try {
                 Donacion actual = donacionService.obtenerPorId(idDonacion);
                 if (actual != null && estado.equalsIgnoreCase(actual.getEstado())) {

@@ -295,7 +295,7 @@ public class SalidaDonacionRepositoryImpl implements SalidaDonacionRepositoryCus
             map.put("tipoDonacion", limpiarTexto(row[2], "DINERO"));
             return map;
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Error al obtener saldo de donaciÃ³n", e);
+            logger.log(Level.SEVERE, "Error al obtener saldo de donacion", e);
             return Map.of("saldoDisponible", 0.0);
         }
     }

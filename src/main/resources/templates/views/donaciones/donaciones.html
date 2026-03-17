@@ -102,8 +102,8 @@
                         </td>
                         <!-- Acciones -->
                         <td class="acciones-cell">
-                            <!-- Editar -->
-                            <button class="btn-icon edit" th:onclick="'editarDonacion(' + ${d.idDonacion} + ')'" title="Editar">
+                            <!-- Editar: solo si PENDIENTE (estado null, vacío o literal 'PENDIENTE') -->
+                            <button th:if="${d.estado == null or d.estado.trim() == '' or d.estado.toUpperCase() == 'PENDIENTE'}" class="btn-icon edit" th:onclick="'editarDonacion(' + ${d.idDonacion} + ')'" title="Editar">
                                 <i class="fas fa-edit"></i>
                             </button>
                             <!-- PENDIENTE: Confirmar + Anular -->

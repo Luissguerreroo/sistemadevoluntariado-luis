@@ -5,7 +5,7 @@
 /* ── Variables globales ── */
 let todosVoluntarios = [];
 let paginaActualVol = 1;
-const POR_PAGINA_VOL = 5;
+const POR_PAGINA_VOL = 8;
 let modoEdicion = false;
 
 /* ── Inicialización ── */

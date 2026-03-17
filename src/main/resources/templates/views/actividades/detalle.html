@@ -40,6 +40,7 @@
             <button class="tab-btn active" onclick="cambiarTab('recursos')"><i class="fas fa-boxes-stacked"></i> Recursos</button>
             <button class="tab-btn" onclick="cambiarTab('participantes')"><i class="fas fa-user-group"></i> Participantes</button>
             <button class="tab-btn" onclick="cambiarTab('beneficiarios')"><i class="fas fa-hand-holding-heart"></i> Beneficiarios</button>
+            <button class="tab-btn" onclick="cambiarTab('donaciones')"><i class="fas fa-hand-holding-dollar"></i> Donaciones</button>
             
         </div>
 
@@ -52,7 +53,7 @@
                     <h2>Recursos Necesarios</h2>
                     <p>Planifica los recursos requeridos para esta acción social</p>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="abrirModalRecurso()"><i class="fas fa-plus"></i> Agregar Recurso</button>
+                <button th:if="${actividad.estado != 'FINALIZADO'}" class="btn btn-primary btn-sm" onclick="abrirModalRecurso()"><i class="fas fa-plus"></i> Agregar Recurso</button>
             </div>
             <div class="detalle-table-wrap">
                 <table class="detalle-table">
@@ -81,7 +82,7 @@
                     <h2>Participantes</h2>
                     <p>Voluntarios asignados a esta actividad</p>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="abrirModalParticipante()"><i class="fas fa-plus"></i> Asignar Voluntario</button>
+                <button th:if="${actividad.estado != 'FINALIZADO'}" class="btn btn-primary btn-sm" onclick="abrirModalParticipante()"><i class="fas fa-plus"></i> Asignar Voluntario</button>
             </div>
             <div class="detalle-table-wrap">
                 <table class="detalle-table">
@@ -109,7 +110,7 @@
                     <h2>Beneficiarios</h2>
                     <p>Personas o comunidades atendidas en esta acción social</p>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="abrirModalBeneficiario()"><i class="fas fa-plus"></i> Vincular Beneficiario</button>
+                <button th:if="${actividad.estado != 'FINALIZADO'}" class="btn btn-primary btn-sm" onclick="abrirModalBeneficiario()"><i class="fas fa-plus"></i> Vincular Beneficiario</button>
             </div>
             <div class="detalle-table-wrap">
                 <table class="detalle-table">
@@ -124,6 +125,39 @@
                     </thead>
                     <tbody id="tbody-beneficiarios">
                         <tr><td colspan="5" class="empty-msg">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ════════════════════════════════════
+             TAB: DONACIONES
+        ════════════════════════════════════ -->
+        <div id="tab-donaciones" class="tab-content">
+            <div class="tab-header">
+                <div>
+                    <h2>Donaciones</h2>
+                    <p>Aportes económicos y en especie recibidos para esta actividad</p>
+                </div>
+            </div>
+            <!-- Resumen económico -->
+            <div id="donaciones-resumen" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem;"></div>
+            <!-- Tabla -->
+            <div class="detalle-table-wrap">
+                <table class="detalle-table">
+                    <thead>
+                        <tr>
+                            <th>Tipo</th>
+                            <th>Subtipo</th>
+                            <th>Monto / Cantidad</th>
+                            <th>Donante</th>
+                            <th>Descripción</th>
+                            <th>Estado</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-donaciones">
+                        <tr><td colspan="7" class="empty-msg">Cargando...</td></tr>
                     </tbody>
                 </table>
             </div>

@@ -17,12 +17,15 @@ import com.sistemadevoluntariado.entity.ActividadBeneficiario;
 import com.sistemadevoluntariado.entity.ActividadRecurso;
 import com.sistemadevoluntariado.entity.Participacion;
 import com.sistemadevoluntariado.entity.Usuario;
+import com.sistemadevoluntariado.entity.Voluntario;
 import com.sistemadevoluntariado.service.ActividadBeneficiarioService;
 import com.sistemadevoluntariado.service.ActividadRecursoService;
 import com.sistemadevoluntariado.service.ActividadService;
+import com.sistemadevoluntariado.service.DonacionService;
 import com.sistemadevoluntariado.service.LugarService;
 import com.sistemadevoluntariado.service.ParticipacionService;
 import com.sistemadevoluntariado.service.RecursoService;
+import com.sistemadevoluntariado.service.VoluntarioService;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -40,6 +43,8 @@ public class ActividadDetalleController {
     @Autowired private ActividadRecursoService actividadRecursoService;
     @Autowired private ParticipacionService participacionService;
     @Autowired private ActividadBeneficiarioService actividadBeneficiarioService;
+    @Autowired private VoluntarioService voluntarioService;
+    @Autowired private DonacionService donacionService;
 
     /* ═══════════════════════════════════════════
      *  VISTA DETALLE
@@ -152,6 +157,13 @@ public class ActividadDetalleController {
                                                     @RequestParam int idVoluntario) {
         Map<String, Object> resp = new HashMap<>();
         try {
+            // Validar que el voluntario esté activo
+            Voluntario voluntario = voluntarioService.obtenerVoluntarioPorId(idVoluntario);
+            if (voluntario == null || !"ACTIVO".equalsIgnoreCase(voluntario.getEstado())) {
+                resp.put("success", false);
+                resp.put("message", "El voluntario está deshabilitado y no puede ser asignado a actividades.");
+                return resp;
+            }
             // Validar cupos disponibles
             var actividad = actividadService.obtenerActividadPorId(idActividad);
             if (actividad != null && actividad.getCupoMaximo() > 0
@@ -250,6 +262,15 @@ public class ActividadDetalleController {
     @ResponseBody
     public List<?> catalogoRoles() {
         return participacionService.obtenerRoles();
+    }
+
+    /* ═══════════════════════════════════════════
+     *  DONACIONES DE LA ACTIVIDAD
+     * ═══════════════════════════════════════════ */
+    @GetMapping(params = "action=donaciones")
+    @ResponseBody
+    public java.util.List<java.util.Map<String, Object>> listarDonaciones(@RequestParam int id) {
+        return donacionService.listarPorActividad(id);
     }
 
     /* ── Lugar: CRUD rápido ── */

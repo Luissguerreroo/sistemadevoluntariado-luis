@@ -49,8 +49,54 @@ public class DonacionService {
     }
 
     /**
-     * Buscar donantes registrados en la tabla donante por DNI, RUC o nombre (parcial).
+     * Lista las donaciones vinculadas a una actividad específica con datos del donante.
      */
+    @SuppressWarnings("unchecked")
+    @Transactional(readOnly = true, noRollbackFor = Exception.class)
+    public List<Map<String, Object>> listarPorActividad(int idActividad) {
+        try {
+            List<Object[]> rows = em.createNativeQuery(
+                "SELECT d.id_donacion, d.cantidad, d.descripcion, d.id_tipo_donacion, " +
+                "       td.nombre AS tipo_nombre, d.subtipo_donacion, d.estado, d.registrado_en, " +
+                "       COALESCE(dt.nombre, 'ANÓNIMO') AS donante_nombre, " +
+                "       COALESCE(dt.tipo, '') AS donante_tipo, " +
+                "       COALESCE(dt.dni, '') AS donante_dni, " +
+                "       COALESCE(dt.ruc, '') AS donante_ruc " +
+                "FROM donacion d " +
+                "JOIN tipo_donacion td ON td.id_tipo_donacion = d.id_tipo_donacion " +
+                "LEFT JOIN donacion_donante dd ON dd.id_donacion = d.id_donacion " +
+                "LEFT JOIN donante dt ON dt.id_donante = dd.id_donante " +
+                "WHERE d.id_actividad = ?1 " +
+                "ORDER BY d.registrado_en DESC")
+                .setParameter(1, idActividad)
+                .getResultList();
+
+            List<Map<String, Object>> result = new java.util.ArrayList<>();
+            for (Object[] row : rows) {
+                Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("idDonacion",    row[0]);
+                m.put("cantidad",      row[1]);
+                m.put("descripcion",   row[2]);
+                m.put("tipoId",        row[3]);
+                m.put("tipoNombre",    row[4]);
+                m.put("subtipo",       row[5]);
+                String est = row[6] != null ? row[6].toString().trim() : "";
+                m.put("estado",        est.isEmpty() || est.equalsIgnoreCase("PENDIENTE") ? "PENDIENTE"
+                                        : est.equalsIgnoreCase("ACTIVO") ? "CONFIRMADO" : est.toUpperCase());
+                m.put("fecha",         row[7]);
+                m.put("donante",       row[8]);
+                m.put("donanteTipo",   row[9]);
+                m.put("donanteDni",    row[10]);
+                m.put("donanteRuc",    row[11]);
+                result.add(m);
+            }
+            return result;
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "Error al listar donaciones por actividad", e);
+            return new java.util.ArrayList<>();
+        }
+    }
+     
     @SuppressWarnings("unchecked")
     @Transactional(readOnly = true, noRollbackFor = Exception.class)
     public List<Map<String, Object>> buscarDonantes(String termino) {
@@ -113,7 +159,7 @@ public class DonacionService {
             }
             return ok;
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Error al guardar donaciÃ³n en servicio", e);
+            logger.log(Level.SEVERE, "Error al guardar donacion en servicio", e);
             return false;
         }
     }
@@ -143,37 +189,37 @@ public class DonacionService {
     }
 
     /**
-     * Ejecutar la integraciÃ³n TesorerÃ­a/Inventario DESPUÃ‰S de cambiar el estado.
-     * Se ejecuta en transacciÃ³n SEPARADA para que un fallo aquÃ­ NO revierta
+     * Ejecutar la integración Tesorería/Inventario DESPUÉS de cambiar el estado.
+     * Se ejecuta en transacción SEPARADA para que un fallo aquí NO revierta
      * el cambio de estado ya comiteado.
      */
     @Transactional(noRollbackFor = Exception.class)
     public void ejecutarIntegracionPostCambio(Donacion antes, int idDonacion, String estado, int idUsuario) {
         if (antes == null) return;
         try {
-            // Si pasa a CONFIRMADO y es monetaria â†’ registrar ingreso en TesorerÃ­a
+            // Si pasa a CONFIRMADO y es monetaria → registrar ingreso en Tesorería
             if ("CONFIRMADO".equalsIgnoreCase(estado) && antes.getIdTipoDonacion() == 1) {
                 registrarIngresoTesoreria(idDonacion, antes, idUsuario);
             }
 
-            // Si pasa a CONFIRMADO y es en especie â†’ registrar entrada en inventario
+            // Si pasa a CONFIRMADO y es en especie → registrar entrada en inventario
             if ("CONFIRMADO".equalsIgnoreCase(estado) && antes.getIdTipoDonacion() == 2
                     && antes.getIdItem() != null && antes.getIdItem() > 0) {
                 double cantidad = antes.getCantidadItem() != null ? antes.getCantidadItem() : antes.getCantidad();
                 inventarioRepository.registrarMovimiento(
                         antes.getIdItem(), "ENTRADA", "DONACION", cantidad,
-                        "DonaciÃ³n en especie #" + idDonacion
+                        "Donación en especie #" + idDonacion
                                 + (antes.getDescripcion() != null ? " - " + antes.getDescripcion() : ""),
                         idUsuario);
             }
 
-            // Si pasa a ANULADO/RECHAZADO â†’ eliminar movimiento TesorerÃ­a
+            // Si pasa a ANULADO/RECHAZADO → eliminar movimiento Tesorería
             if (("ANULADO".equalsIgnoreCase(estado) || "RECHAZADO".equalsIgnoreCase(estado))
                     && antes.getIdTipoDonacion() == 1) {
                 eliminarMovimientoTesoreria(idDonacion);
             }
 
-            // Si pasa a ANULADO/RECHAZADO en especie y estaba CONFIRMADO â†’ registrar salida
+            // Si pasa a ANULADO/RECHAZADO en especie y estaba CONFIRMADO → registrar salida
             if (("ANULADO".equalsIgnoreCase(estado) || "RECHAZADO".equalsIgnoreCase(estado))
                     && antes.getIdTipoDonacion() == 2
                     && antes.getIdItem() != null && antes.getIdItem() > 0
@@ -181,16 +227,16 @@ public class DonacionService {
                 double cantidad = antes.getCantidadItem() != null ? antes.getCantidadItem() : antes.getCantidad();
                 inventarioRepository.registrarMovimiento(
                         antes.getIdItem(), "SALIDA", "ANULACION", cantidad,
-                        "ReversiÃ³n donaciÃ³n #" + idDonacion,
+                        "Reversión donación #" + idDonacion,
                         idUsuario);
             }
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Error en integraciÃ³n TesorerÃ­a/Inventario (estado ya fue actualizado)", e);
+            logger.log(Level.SEVERE, "Error en integración Tesorería/Inventario (estado ya fue actualizado)", e);
         }
     }
 
     /**
-     * Actualizar donaciÃ³n y sincronizar movimiento de TesorerÃ­a si aplica.
+     * Actualizar donación y sincronizar movimiento de Tesorería si aplica.
      */
     @Transactional(noRollbackFor = Exception.class)
     public boolean actualizarConTesoreria(Donacion d, Donacion actual) {
@@ -200,7 +246,7 @@ public class DonacionService {
                 : donacionRepository.actualizar(d);
 
 
-        // Si fue donaciÃ³n monetaria, actualizar movimiento en TesorerÃ­a
+        // Si fue donación monetaria, actualizar movimiento en Tesorería
         if (ok && actual.getIdTipoDonacion() == 1) {
             actualizarMovimientoTesoreria(d, actual);
         }
@@ -208,7 +254,7 @@ public class DonacionService {
         return ok;
     }
 
-    // â”€â”€ MÃ©todos privados de integraciÃ³n â”€â”€
+    // ── Métodos privados de integración ──
 
     private void registrarIngresoTesoreria(int idDonacion, Donacion antes, int idUsuario) {
         try {
@@ -265,7 +311,7 @@ public class DonacionService {
             for (MovimientoFinanciero mv : listado) {
                 if (mv.getDescripcion() != null && mv.getDescripcion().contains("Donacion #" + d.getIdDonacion())) {
                     mv.setMonto(d.getCantidad() != null ? d.getCantidad() : mv.getMonto());
-                    mv.setDescripcion("DonaciÃ³n" + (d.getDescripcion() != null && !d.getDescripcion().isEmpty()
+                    mv.setDescripcion("Donacion" + (d.getDescripcion() != null && !d.getDescripcion().isEmpty()
                             ? ": " + d.getDescripcion()
                             : "") + " (Donacion #" + d.getIdDonacion() + ")");
                     mv.setCategoria("Donaciones");
@@ -316,7 +362,7 @@ public class DonacionService {
                 "ENTRADA",
                 "DONACION",
                 cantidad,
-                "DonaciÃ³n en especie #" + idDonacion
+                "Donación en especie #" + idDonacion
                         + (actual.getDescripcion() != null ? " - " + actual.getDescripcion() : ""),
                 idUsuario);
     }
